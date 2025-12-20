@@ -1,4 +1,4 @@
-package com.project.htes.service;
+package com.htes.service;
 
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;

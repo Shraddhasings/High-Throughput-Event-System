@@ -1,4 +1,4 @@
-package com.project.htes.service;
+package com.htes.service;
 
 import com.jayway.jsonpath.JsonPath;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
