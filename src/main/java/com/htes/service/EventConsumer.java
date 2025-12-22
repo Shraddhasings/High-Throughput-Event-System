@@ -1,6 +1,7 @@
 package com.htes.service;
 
-import com.jayway.jsonpath.JsonPath;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.htes.model.Event;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,6 +17,8 @@ public class EventConsumer {
     private final JdbcTemplate jdbcTemplate;
     private final KafkaTemplate<String, String> kafkaTemplate;
 
+    ObjectMapper objectMapper = new ObjectMapper();
+
     public EventConsumer(JdbcTemplate jdbcTemplate, KafkaTemplate<String, String> kafkaTemplate) {
         this.jdbcTemplate = jdbcTemplate;
         this.kafkaTemplate = kafkaTemplate;
@@ -30,26 +33,24 @@ public class EventConsumer {
         try {
             log.debug("Received message from Kafka: topic={}, partition={}, offset={}, key={}",
                     record.topic(), record.partition(), record.offset(), record.key());
-            String eventId = JsonPath.read(record.value(), "$.eventId");
-            String userId = JsonPath.read(record.value(), "$.userId");
-            Integer amount = ((Number) JsonPath.read(record.value(), "$.amount")).intValue();
-            log.info("Processing eventId={} for userId={}", eventId, userId);
+            Event event = objectMapper.readValue(record.value(), Event.class);
+            log.info("Processing eventId={} for userId={}", event.getEventId(), event.getUserId());
 
             Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM events WHERE event_id = ?", Integer.class, eventId
+                    "SELECT COUNT(*) FROM events WHERE event_id = ?", Integer.class, event.getEventId()
             );
             if (count == null || count == 0) {
-                log.info("EventId={} not found in DB. Inserting new record", eventId);
+                log.info("EventId={} not found in DB. Inserting new record", event.getEventId());
                 jdbcTemplate.update(
                         "INSERT INTO events(event_id, user_id, amount) VALUES (?,?,?)",
-                        eventId, userId, amount
+                        event.getEventId(), event.getUserId(), event.getAmount()
                 );
             } else {
-                log.warn("Duplicate event detected. eventId={} already exists", eventId);
+                log.warn("Duplicate event detected. eventId={} already exists", event.getEventId());
             }
 
             ack.acknowledge();
-            log.info("Successfully processed and acknowledged eventId={}", eventId);
+            log.info("Successfully processed and acknowledged eventId={}", event.getEventId());
 
         } catch (Exception e) {
             log.error(
